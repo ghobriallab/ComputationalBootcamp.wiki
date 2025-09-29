@@ -4,6 +4,7 @@
 * Turn off the VM at the end of every day.
 * Always push to github before you turn off the VM.
 * Be extremely careful of any Google/AI suggestion that includes __*`git reset --hard HEAD~1`*__. This can irreversibly delete files from your Git backups.
+* You can edit text files directly in the command line with `vim` or `nano`. 
 
 ## Helpful code snippets
 
