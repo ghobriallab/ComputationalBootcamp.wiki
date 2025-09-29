@@ -5,6 +5,7 @@
 * Always push to github before you turn off the VM.
 * Be extremely careful of any Google/AI suggestion that includes __*`git reset --hard HEAD~1`*__. This can irreversibly delete files from your Git backups.
 * You can edit text files directly in the command line with `vim` or `nano`. 
+* For an example repo with Docker and some generic notebooks, see [here](https://github.com/ghobriallab/Bootcamp-example-repo/blob/main/containers/jupyter_env/Dockerfile)
 
 ## Helpful code snippets
 
