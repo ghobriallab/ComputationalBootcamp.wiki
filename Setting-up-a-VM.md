@@ -15,6 +15,7 @@
 8. If creating a GPU machine
    - Machine type: any n1 machine, add NVIDIA Tesla P100 (16GB GPU RAM).
    - Note that if you choose the **a2-highgpu** machine type (which has a more powerful GPU), you can’t change to a different machine type, nor can you decrease the number of GPUs attached, very inconvenient.
+   - __Setting up a VM with a GPU requires additional steps, see below__
 
 ## Accessing a VM
 
@@ -160,7 +161,7 @@ sudo systemctl status docker
 # Verify Docker is using the correct data directory
 sudo docker info | grep "Docker Root Dir"
 
-#clone and re-open bash around here somewhere
+#close and re-open SHH around here somewhere
 
 # Verify installation
 sudo docker run hello-world
@@ -178,7 +179,76 @@ docker --help
 
 [Potentially, may need post-installation instructions to run as *non-root user*](https://docs.docker.com/engine/install/linux-postinstall/).  But if can run `docker --help` okay, don't worry.
 
-### Python and R
+### GPU Machine setup
+
+Machine type: 
+
+- any n1 machine, add NVIDIA Tesla P100 (16GB GPU RAM).
+- Note that if you choose the a2-highgpu machine type (which has a more powerful GPU), you can’t change to a different machine type, nor can you decrease the number of GPUs attached, very inconvenient.
+- To run GPU code you need to install additional specialised CUDA driver
+
+### Install NVIDIA GPU Drivers
+
+- See here: https://cloud.google.com/compute/docs/gpus/install-drivers-gpu
+
+0. Do this in your external drive
+```bash
+cd /mnt/disks/data
+```
+
+1. Stop the Ops Agent
+
+```bash
+sudo systemctl stop google-cloud-ops-agent
+```
+
+2. Ensure that Python 3 is installed on your operating system.
+
+3. Download the installation script.
+
+```bash
+curl -L https://github.com/GoogleCloudPlatform/compute-gpu-installation/releases/download/cuda-installer-v1.2.0/cuda_installer.pyz --output cuda_installer.pyz
+```
+
+4. Run the installation script.
+
+```bash
+sudo python3 cuda_installer.pyz install_driver
+```
+
+- The script takes some time to run.
+- It will restart your VM.
+- If the VM restarts, __run the script again to continue the installation__.
+
+5. Verify the installation. See [[Verify the GPU driver install](https://cloud.google.com/compute/docs/gpus/install-drivers-gpu#verify-driver-install)](https://cloud.google.com/compute/docs/gpus/install-drivers-gpu#verify-driver-install).
+`sudo nvidia-smi`
+
+6. You can also use this tool to install the CUDA Toolkit. To install the CUDA Toolkit, run the following command:
+
+```
+sudo python3 cuda_installer.pyz install_cuda
+```
+
+This script might take at least 30 minutes to run. It will restart your VM. If the VM restarts, run the script again to continue the installation.
+
+7. Verify the CUDA toolkit installation.
+
+```
+sudo python3 cuda_installer.pyz verify_cuda
+```
+
+8. To run inside **[Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) images**, see [Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) page!
+* Extra steps, beyond simply editing the compose.yml
+
+Test in python
+```bash
+pip install torch
+# Verify GPU
+python -c "import torch; print(torch.cuda.is_available())"
+```
+
+
+## Install basic Python and R versions (simplest)
 
 With mamba/conda
 
@@ -206,33 +276,28 @@ sudo gdebi rstudio-server-2024.12.1-563-amd64.deb
 
 ```
 
-### Jupyter
-
+Jupyter
 ```bash
 # Cloud
 conda activate py_generic
 jupyter notebook --no-browser --port=8888
 jupyter notebook --no-browser --port=8888 --NotebookApp.token='123'
+#Note the assigned port
 ```
-
-*Note the assigned port*
-
+On _local machine, open Terminal_
 ```bash
 # Local
+#Will reflect local port also http://localhost:8888/tree
 #Can also access above via link
 gcloud compute ssh kfoster-vm1 --zone=us-east1-d -- -L 8888:localhost:8888
 ```
 
-*Will reflect local port also:* [`http://localhost:8888/tree`](http://localhost:8888/tree) 
-
-### RStudio
-
+RStudio
 ```bash
 # VM
 # Install
 wget https://download2.rstudio.org/server/jammy/amd64/rstudio-server-2024.12.1-563-amd64.deb
 sudo gdebi rstudio-server-2024.12.1-563-amd64.deb
-
 # Activate
 gcloud compute ssh kfoster-vm1 --zone=us-east1-d -- -L 8787:localhost:8787
 #prompts login ...
@@ -241,105 +306,3 @@ sudo adduser master
 ```
 
 within conda: [https://github.com/grst/rstudio-server-conda](https://github.com/grst/rstudio-server-conda)
-
-## Broad VPN
-
-- [https://broadinstitute.github.io/2024-09-20-unix-shell-lesson/](https://broadinstitute.github.io/2024-09-20-unix-shell-lesson/)
-  - For VPN, need to input `sms` as second password initially, then get sent a code, re-enter it all
-- Not sure how to open into Google Bucket (if possible)
-
-## GPU
-
-Machine type: 
-
-- any n1 machine, add NVIDIA Tesla P100 (16GB GPU RAM).
-- Note that if you choose the a2-highgpu machine type (which has a more powerful GPU), you can’t change to a different machine type, nor can you decrease the number of GPUs attached, very inconvenient.
-
-To run NMF you need these in the environment
-
-1. Signature Analyzer [https://github.com/getzlab/SignatureAnalyzer/tree/master](https://github.com/getzlab/SignatureAnalyzer/tree/master)
-2. CUDA Drivers
-   1. [[This guide](https://github.com/getzlab/SignatureAnalyzer/wiki/Setting-up-CUDA-Drivers)](https://github.com/getzlab/SignatureAnalyzer/wiki/Setting-up-CUDA-Drivers) is outdated, but shows the steps you need to take
-   2. See up-to-date instructions here [https://developer.nvidia.com/cuda-downloads](https://developer.nvidia.com/cuda-downloads)
-   3. I had some compatibility issues here, where CUDA was working based on watch nvidia-smi output, but SA either didn’t use the GPU or hung indefinitely after running a while. For reference, CUDA 12.5 and 12.6 didn’t work in my case, and Junko’s working env had CUDA 12.2.
-
-**Install NVIDIA GPU Drivers**
-
-- https://cloud.google.com/compute/docs/gpus/install-drivers-gpu
-
-1. Stop the Ops Agent
-
-   ```bash
-   sudo systemctl stop google-cloud-ops-agent
-   ```
-
-2. Ensure that Python 3 is installed on your operating system.
-
-3. Download the installation script.
-
-   ```bash
-   curl -L https://github.com/GoogleCloudPlatform/compute-gpu-installation/releases/download/cuda-installer-v1.2.0/cuda_installer.pyz --output cuda_installer.pyz
-   ```
-
-4. Run the installation script.
-
-   ```bash
-   sudo python3 cuda_installer.pyz install_driver
-   ```
-
-   - The script takes some time to run.
-   - It will restart your VM.
-   - If the VM restarts, run the script again to continue the installation.
-
-5. Verify the installation. See [[Verify the GPU driver install](https://cloud.google.com/compute/docs/gpus/install-drivers-gpu#verify-driver-install)](https://cloud.google.com/compute/docs/gpus/install-drivers-gpu#verify-driver-install).
-   `sudo nvidia-smi`
-
-6. You can also use this tool to install the CUDA Toolkit. To install the CUDA Toolkit, run the following command:
-
-   ```
-   sudo python3 cuda_installer.pyz install_cuda
-   ```
-
-   This script might take at least 30 minutes to run. It will restart your VM. If the VM restarts, run the script again to continue the installation.
-
-7. Verify the CUDA toolkit installation.
-
-   ```
-   sudo python3 cuda_installer.pyz verify_cuda
-   ```
-
-8. To run inside **[Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) images**, see [Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) page!
-
-   1. Extra steps, beyond simply editing the compose.yml
-
-Test in python
-
-```bash
-# Install scVI with GPU support
-pip install torch
-
-# Verify GPU
-python -c "import torch; print(torch.cuda.is_available())"
-```
-
-## Buckets
-
-```bash
-# 2. Copy a single file from Google Cloud Storage to your VM
-gsutil cp gs://your-bucket-name/path/to/file /path/on/your/vm/
-
-# 3. Copy multiple files or an entire directory
-gsutil cp gs://your-bucket-name/path/to/directory/* /path/on/your/vm/
-
-# 4. Recursively copy an entire directory and its contents
-gsutil -m cp -r gs://your-bucket-name/path/to/directory /path/on/your/vm/
-```
-
-## Move betweem VM **(but buckets better)**
-
-```bash
-# within vm1 where data is present
-gcloud compute scp --recurse projects/FLEX/data  foster@kfoster-gpu:/home/uni
-x/foster/projects/FLEX
-
-```
