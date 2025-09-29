@@ -1,6 +1,4 @@
-## Google Cloud Virtual Machine Setup
-
-Setting up VM
+## Setting up VM
 
 1. Click on Compute Engine → VM instances → Create Instance
    - Select a consistent obvious name: i.e. initials, purpose etc
@@ -18,23 +16,19 @@ Setting up VM
    - Machine type: any n1 machine, add NVIDIA Tesla P100 (16GB GPU RAM).
    - Note that if you choose the **a2-highgpu** machine type (which has a more powerful GPU), you can’t change to a different machine type, nor can you decrease the number of GPUs attached, very inconvenient.
 
-### **Access VM**
+## Accessing a VM
 
 1. Ensure VM is on
-2. Via Google Cloud Website: Click the box that says SSH, opens VM terminal window
-3. Via terminal using SSH: 
-   - `gcloud` terminal access to BM
-     - Install
-     - Login
-     - Name: `userid`, Location: `us-east1-d` - or whereever
-     - `gcloud compute ssh "instance-name" --zone="zone-name`"  - permission error
 
-### Setup VM use
+2. Via Google Cloud Website: Click the box that says `SSH`, opens VM terminal window
+
+## Setup VM for practical use
 
 Navigate to VM, then Details, then launch `ssh` (authorize when pops up)
 
-Within the VM:
+Within the VM, these code chunks, with your user ID, authorising/confirming when appropriate
 
+### General purpose-tools
 ```bash
 # install git
 sudo apt update
@@ -58,12 +52,12 @@ sudo apt-get install nano
 sudo apt-get install rsync
 ```
 
-**Format and mount external disk**
-
+### External disks
+Format and mount 
 ```bash
-# Check if disk is visible to system
+# Check if disk is visible to system (returns disk location
 sudo lsblk
-# Format the disk (assuming it's /dev/sdb)
+# Format the disk (assuming it's /dev/sdb) - if not, replace with the correct location
 sudo mkfs.ext4 -m 0 -F -E lazy_itable_init=0,lazy_journal_init=0,discard /dev/sdb
 # Create a mount point
 sudo mkdir -p /mnt/disks/data
@@ -73,8 +67,7 @@ sudo mount -o discard,defaults /dev/sdb /mnt/disks/data
 sudo chmod a+w /mnt/disks/data
 ```
 
-For permanent mounting (survives reboots):
-
+Then, for permanent mounting (survives reboots):
 ```bash
 # Get the UUID of the disk
 sudo blkid /dev/sdb
@@ -82,23 +75,10 @@ sudo blkid /dev/sdb
 echo UUID=`sudo blkid -s UUID -o value /dev/sdb` /mnt/disks/data ext4 discard,defaults,nofail 0 2 | sudo tee -a /etc/fstab
 ```
 
-To move data to the larger disk:
-
-- i.e. Store large files, databases, logs, etc. on your mounted disk
-
-- (Use symbolic links if needed to redirect application data)
-
-  ```bash
-  # Example: Move a large directory to data disk
-  sudo mv /var/large-directory /mnt/disks/data/
-  sudo ln -s /mnt/disks/data/large-directory /var/large-directory
-  ```
-
-**Mamba/conda**
-
-Install onto remote disk
-
+### Mamba/conda
 ```bash
+# as conda env can get quite large, install in your external disk
+cd /mnt/disks/data
 # mamba
 wget https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh 
 bash Miniforge3-Linux-x86_64.sh
@@ -107,17 +87,17 @@ source ~/.bashrc
 alias conda="mamba"
 conda init 
 #/mnt/disks/data/miniforge3
-#close then re-open
+#close then re-open the SSH window
 ```
 
-**Nextflow**
-
+### Nextflow
 ```bash
 # nextflow
 sudo apt install zip
 curl -s https://get.sdkman.io | bash
-source "/home/foster/.sdkman/bin/sdkman-init.sh"
+source "/home/userid/.sdkman/bin/sdkman-init.sh"
 sdk install java 17.0.10-tem
+#also install to the external disk
 cd /mnt/disks/data
 curl -s https://get.nextflow.io | bash
 chmod +x nextflow
@@ -126,22 +106,14 @@ mv nextflow $HOME/.local/bin/
 
 ```
 
-**[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) authentication**
+### GitHub authentication
 
-[[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21)](https://www.notion.so/[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21)-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) 
+See [here](https://github.com/ghobriallab/ComputationalBootcamp/wiki/Setting-up-GitHub).
 
-[[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21)](https://www.notion.so/[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21)-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) 
+### Docker
 
-[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) 
-
-[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) 
-
-[GitHub](https://www.notion.so/GitHub-1bcb6f67982180dd845fc9e7de72e2f8?pvs=21) 
-
-**Docker**
-
-- Instructions here [https://docs.docker.com/engine/install/debian/](https://docs.docker.com/engine/install/debian/)
-- Install onto remote disk
+* Instructions found online [here](https://docs.docker.com/engine/install/debian/)
+* Ensure install onto remote disk
 
 ```bash
 # Docker
@@ -199,11 +171,12 @@ newgrp docker
 
 # and ofc pip
 sudo apt-get install python3-pip
+
+# should be able to now run
+docker --help
 ```
 
-- Post-installation instructions to run as *non-root user:*
-  - [https://docs.docker.com/engine/install/linux-postinstall/](https://docs.docker.com/engine/install/linux-postinstall/)
-  - But was able to run `docker --help` okay
+[Potentially, may need post-installation instructions to run as *non-root user*](https://docs.docker.com/engine/install/linux-postinstall/).  But if can run `docker --help` okay, don't worry.
 
 ### Python and R
 
