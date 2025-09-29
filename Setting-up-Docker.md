@@ -1,19 +1,42 @@
 # Docker
 
-## Docker Tutorial
+_**Why docker?**_
 
-[[Video](https://www.youtube.com/watch?v=DQdB7wFEygo)](https://www.youtube.com/watch?v=DQdB7wFEygo)
+Docker is the ultimate form of reproducible code. It is essential a mini-virtual machine that can be created on any computer with a specific set of environmental variables and R or Python versions/packages. It should, in theory, allow anyone to run any code you write in exactly the same way (and, visa versa, anyone else's code). It takes the concept of a reproducible conda environment even further by allowing the OS upwards to be re-created. It also offers unique advantages to you the analyst during your project.
+
+## Docker overview
+
+[Helpful Video.](https://www.youtube.com/watch?v=DQdB7wFEygo)
 
 Docker
 
-- Images = the recipe - contains ingredients/instructions, tehc/runtimes/tools etc
-- Containers = the meal - made from the recipe; multiple contains can be made from the same docker image
+- __Images__ = the _recipe_ - contains ingredients/instructions, tech/runtimes/tools etc
+- __Containers__ = the _meal_ - made from the recipe; multiple contains can be made from the same docker image
+- Importantly, these are all built from _text files_ which are included in the GitHub repo for you project. So, this means that not only is all your code visible, the machine you used to run it can be re-created perfectly from the text files. It's all about reproducibility. 
 
-Running docker
 
-- Install
+## Setting up Docker
+
+- Install (see [Setting up a VM](https://github.com/ghobriallab/ComputationalBootcamp/wiki/Setting-up-a-VM#install-basic-python-and-r-versions-simplest). 
 - `docker --version`
-- Set up docker extension for IDE, RStudio/PyCharm
+
+To run docker, you need a `Dockerfile` in a project dir and a `compose.yml`. 
+
+One way to format this in the context of a GitHub repo is seen in [this example](https://github.com/ghobriallab/Bootcamp-example-repo/tree/main).
+```bash
+scripts
+notebooks
+containers
+    compose.yml
+    image_dir
+        Dockerfile
+```
+
+### Dockerfile
+
+- The "recipe"
+- When saving, note there is no file suffix i.e. `.txt`. It's just `Dockerfile`.
+- Sets up docker extension for IDE, RStudio/PyCharm
 - Dockerfile
   - `FROM`
     - Start of every Docker file
@@ -36,14 +59,34 @@ Running docker
   - `docker run -p 9000:9000 image_name`
   - `-p` is for port forwarding, bridge between computer and container
 
-Docker Compose
+An example Dockerfile
+```bash
+FROM jupyter/datascience-notebook
+
+USER root
+RUN apt update
+
+RUN pip install anndata scanpy umap-learn leidenalg igraph 
+RUN pip install seaborn --upgrade
+
+USER userid
+WORKDIR /workspace
+```
+
+### Docker Compose (`compose.yml`).
 
 - Seperate i.e. frontend/backend or different environments/packages - into a multi-container application
-- Tells different containers how to work together in full application
+- Tells different containers how to work together in full application (in other words, lets you tunnel into multiple R and/or Py environments at the same time).
 - `compose.yml`
   - `services` = containers to run
   - There are several elements to the `image: jupyter:latest` jupyter notebook image
+- Importantly, you have to replace the `NB_USER`, `NB_UID` and `NB_GID` with VM-specific values, accessed via running `whoami`, `id -u` and `id -g`, respectively.
+- `volume`, Docker Volume
+  - Where state and data for different containers are stored when closed (and used to store data between containers)
+- Then simply run `docker compose up`  within this dir
+- Then close with `docker compose down`
 
+Example `compose.ynml`:
 ```yaml
 services:
     jupyter:
@@ -70,16 +113,21 @@ services:
           - NB_UID=24797 #user id, more important, see `id -u` in VM
           - NB_GID=1015 #group id `id -g`
           - CHOWN_HOME=yes
-	      #where start when login - want to be useful
         working_dir: /workspace
 ```
 
-- `volume`, Docker Volume
-  - Where state and data for different containers are stored when closed (and used to store data between containers)
-- Then simply run `docker compose up`  within this dir
-- Then close with `docker compose down`
+### Working directory 
 
-**Volume mounts**
+`working_dir` setting defines the default directory where commands will run inside the container
+
+```yaml
+services:
+  analysis:
+    working_dir: /data
+```
+- equivalent to running `cd /data` when you first enter the container
+
+### Volume mounts
 
 In Docker, volumes allow data to persist beyond the container's lifecycle and enable sharing data between the host machine and containers. In your compose.yml file, volumes are defined like this:
 
@@ -89,41 +137,22 @@ services:
     volumes:
       - /host/path**:**/container/path
 ```
-
 - Left side (`/host/path`): Directory path on your VM/host machine
 - Right side (`/container/path`): Where that directory appears inside the container
 
-**Working directory**
+## Running Docker 
 
-`working_dir` setting defines the default directory where commands will run inside the container
+### Building new images
 
-```yaml
-services:
-  analysis:
-    working_dir: /data
-```
-
-- equivalent to running `cd /data` when you first enter the container
-
-## Building new images
-
-```jsx
+Before you can run, you need to build the containers fron the images
+```bash
+#i.e.
 docker build -t myapp1:latest ./app1
-docker build -t myapp2:latest ./app2
+#if you want to re-build a container from a new file
+docker build --no-cache -t mycontainer:latest ./image_dir
 ```
 
-## Using Jacopo’s containers
-
-https://github.com/VergaJU/CAR-T_Hyperion_XTi/tree/master/containers
-
-- Replace `jacopo` with `foster` in `compose.yml`
-- In the Dockerfile replace
-
-`USER foster`
-`WORKDIR /home/unix/foster`
-
-**1. Start the Docker environment**
-
+### 1. Start the Docker environment
 ```bash
 # Navigate to the directory containing compose.yml
 cd path/to/repository/containers
@@ -137,13 +166,13 @@ docker compose up -d rstudio
 docker compose up -d jupyter rstudio
 ```
 
-**2. Check running containers**
+## 2. Check running containers
 
 `docker ps`
 
 This shows all containers defined in your compose.yml and their status.
 
-**3. Accessing Jupyter**
+## 3. Accessing Jupyter
 
 Get the Jupyter URL (look for a URL with a token)
 
@@ -153,7 +182,7 @@ On local machine, tunnel as normal
 
 `gcloud compute ssh kfoster-vm1 --zone=us-east1-d -- -L 8888:localhost:8888` 
 
-[http://localhost:8888/tree](http://localhost:8888/tree)
+Input: `http://localhost:8888/tree`
 
 Password is defined in `compose.yml`
 
@@ -162,7 +191,7 @@ environment:
 - PASSWORD=123
 ```
 
-**4. Entering and switching between containers**
+## 4. Entering and switching between containers
 
 ```bash
 # Enter a bash shell in a specific container
@@ -173,7 +202,7 @@ docker compose exec jupyter bash
 # detach via CTRL+P followed by CTRL+Q
 ```
 
-**5. Regarding volumes and working directory**
+## 5. Regarding volumes and working directory
 
 You likely need to modify the `compose.yml` file to:
 
@@ -189,11 +218,8 @@ services:
     working_dir: /data
 ```
 
-- *This all operates within the container? So all is being saved etc there (on VM)?*
 
-**Permission denied**
-
-**6. Stopping the environment**
+## 6. Stopping the environment
 
 Stop manually
 
@@ -203,9 +229,11 @@ Remove container (removes volumes)
 
 `docker rm jupyter_env spatial_env`
 
-## GPU inside Docker
+## Running a GPU inside Docker
 
-### VM
+Requires additional setup, both within your GPU VM and in the `compose.yml`
+
+### On the VM
 
 - https://github.com/NVIDIA/nvidia-container-toolkit?tab=readme-ov-file
 - https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
@@ -238,7 +266,7 @@ docker compose exec cellpose_gpu python -c "import torch; print(torch.cuda.is_av
 
 - can stay the same
 
-### `.yml`
+### `.yml` modification
 
 ```bash
     jupyter_gpu:
@@ -254,60 +282,6 @@ docker compose exec cellpose_gpu python -c "import torch; print(torch.cuda.is_av
         runtime: nvidia  # This ensures GPU access**
 ```
 
+### Testing 
 `docker run --rm --runtime=nvidia --gpus all gpu_image nvidia-smi`
-
 `docker run --rm --runtime=nvidia --gpus all jupyter_scvi nvidia-smi`
-
-## Move docker images onto remote disk to save memory
-
-1. **Stop the Docker service first**:
-
-   ```bash
-   sudo systemctl stop docker
-   ```
-
-2. **Create a directory for Docker on your mounted disk**:
-
-   ```bash
-   sudo mkdir -p /mnt/disks/data/docker
-   ```
-
-3. **Configure Docker to use the new location**:
-   Create or modify the Docker daemon configuration file:
-
-Add the following content (or modify if the file exists):
-    
-
-    ```bash
-    sudo nano /etc/docker/daemon.jso
-    ```
-    
-    ```json
-    Copy
-    {
-      "data-root": "/mnt/disks/data/docker"
-    }
-    ```
-
-4. **Move existing Docker data** (optional but recommended):
-
-   ```bash
-   # Copy existing Docker data to new location
-   sudo rsync -aP /var/lib/docker/ /mnt/disks/data/docker/
-   # Rename old directory as backup
-   sudo mv /var/lib/docker /var/lib/docker.old
-   ```
-
-5. **Restart Docker service**:
-
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl start docker
-   ```
-
-6. **Verify Docker is using the new location**:
-
-   ```bash
-   # Check Docker info
-   docker info | grep "Docker Root Dir"
-   ```
