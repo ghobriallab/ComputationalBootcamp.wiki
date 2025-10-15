@@ -237,7 +237,7 @@ This script might take at least 30 minutes to run. It will restart your VM. If t
 sudo python3 cuda_installer.pyz verify_cuda
 ```
 
-8. To run inside **[Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) images**, see [Docker](https://www.notion.so/Docker-1bcb6f67982180ac8252f23d98e7ba00?pvs=21) page!
+8. See [Docker](https://github.com/ghobriallab/ComputationalBootcamp/wiki/Setting-up-Docker) page!
 * Extra steps, beyond simply editing the compose.yml
 
 Test in python
