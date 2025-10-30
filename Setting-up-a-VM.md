@@ -1,4 +1,4 @@
-## Setting up VM
+# Setting up VM
 
 1. Click on Compute Engine → VM instances → Create Instance
    - Select a consistent obvious name: i.e. initials, purpose etc
@@ -8,8 +8,9 @@
    - The default type is *New balanced persistent disk*. This is supposed to give a boost in performance but is not worth the extra cost, so should be changed. Change *Type* to `*Standard persistent disk*`. **DO NOT** select _balanced persistent disks_. Only select standard disks. Balanced persistent disks are expensive.
    - The default Size of 10Gb will be too small for most users. The Boot Disk is where you install all your packages etc. `250Gb` is a good starting point for this. Click *Change* to edit these.
 5. Additional disks
-   - Recommend a `1000 GB` additional disk, `*Standard persistent disk` ,*
+   - Recommend a `500 GB` additional disk, `*Standard persistent disk` ,*
    - You can additional additional disks to a VM later. However, if you delete a VM, the disks will persist. If you are iterating creating/deleting new VMs, ensure you delete your old disks.
+   - **Remember you can mount buckets** to read/write on them if you don't need them in high demand (thousands of operations per second).
 6. Under  `*Security*` → change Service account to `*Allow access to all Cloud APIs*`. This helps to solve issues accessing data from storage buckets etc.
 7. Good practice is to stop your VMs when you are done working on them. _Can be expensive_.
 8. If creating a GPU machine
@@ -17,19 +18,126 @@
    - Note that if you choose the **a2-highgpu** machine type (which has a more powerful GPU), you can’t change to a different machine type, nor can you decrease the number of GPUs attached, very inconvenient.
    - __Setting up a VM with a GPU requires additional steps, see below__
 
-## Accessing a VM
+# Accessing a VM
 
 1. Ensure VM is on
 
-2. Via Google Cloud Website: Click the box that says `SSH`, opens VM terminal window
+## Via Google Cloud Website
 
-## Setup VM for practical use
+**Do this once at least**, before anything else so the user is created.
+
+Click the box that says `SSH`, opens VM terminal window
+
+## Via Terminal and Visual Code
+
+This guide explains how to connect to the VM running on a Google Cloud Platform (GCP) VM, including SSH key setup, port forwarding, and user authentication.
+
+### Prerequisites
+
+- [`gcloud` CLI](https://cloud.google.com/sdk/docs/install-sdk) installed and configured **in your local machine**
+- Access to the GCP project containing the VM
+- VM with RStudio Server installed and running
+
+### Step 1: Create SSH Keys in your local machine (Only once)
+
+First, generate a new SSH key pair specifically for GCP connections:
+
+```bash
+ssh-keygen -t rsa -b 4096 -C "your-email@example.com" -f ~/.ssh/gcp_my_key
+```
+
+When prompted, enter a passphrase (recommended for security): The text below is an example.
+```
+broadandmorescience!
+```
+
+Verify the key was created:
+```bash
+cat ~/.ssh/gcp_my_key.pub
+```
+
+### Step 2: Add SSH Key to GCP Project (Only once)
+
+Add your public SSH key to the project metadata so it can be used on all VMs. Type the code below **in your local machine**.
+
+```bash
+# Add SSH key to specific project metadata
+gcloud compute project-info add-metadata --project=YOUR_PROJECT_ID --metadata-from-file ssh-keys=<(gcloud compute project-info describe --project=YOUR_PROJECT_ID --format="value(commonInstanceMetadata.items[key=ssh-keys].value)" && echo "your-username:$(cat ~/.ssh/gcp_my_key.pub)")
+```
+
+Replace:
+- `YOUR_PROJECT_ID` with your actual GCP project ID
+- `your-username` with your desired username for the VM
+
+### Step 3: Check connection
+
+Connect to the VM first to verify RStudio Server is running, type this code **in your local machine**:
+
+```bash
+gcloud compute ssh USERNAME@VM_NAME --ssh-key-file=~/.ssh/gcp_my_key  --project=YOUR_PROJECT_ID --zone=YOUR_ZONE --tunnel-through-iap
+```
+
+Replace:
+- `USERNAME` with your Broad username 
+- `VM_NAME` with your VM instance name
+- `YOUR_PROJECT_ID` with your GCP project ID  
+- `YOUR_ZONE` with the VM's zone (e.g., us-east1-d)
+
+### Step 4: Create a password for your VM (if using Rstudio)
+
+You should be now connected to the VM. RStudio Server requires a system user account. Create one on the VM:
+
+```bash
+sudo passwd your-username
+```
+
+### Step 5: Connect VS Code
+
+- Start the tunnel (run locally). Pick a free local port (example: 2222). Keep this connection alive.
+
+```bash
+gcloud compute start-iap-tunnel $VM_NAME 22 \
+  --local-host-port=localhost:2222 \
+  --zone=$ZONE \
+  --project=$YOUR_PROJECT_ID \
+  --verbosity=warning
+```
+
+- Add a short SSH host entry to `~/.ssh/config` so VS Code can reuse your key:
+
+```
+Host google
+  HostName localhost
+  Port 2222
+  User $USERNAME
+  IdentityFile ~/.ssh/gcp_my_key
+  StrictHostKeyChecking no
+  UserKnownHostsFile=/dev/null
+```
+
+- In VS Code install the Remote - SSH extension, then choose **Remote-SSH: Connect to Host...** → `gce-iap-instance`.
+
+Keep the IAP tunnel running while VS Code is connected. To run the tunnel in background, use a terminal multiplexer (tmux/screen) or in another VS Code windows.
+
+If you prefer not to create a tunnel manually, the Cloud Code extension can also help manage IAP connections.
+
+### Security Notes
+
+- Always use IAP tunneling (`--tunnel-through-iap`) for secure connections
+- Use strong passwords for VM user accounts
+- Consider using SSH key passphrases
+- Regularly rotate SSH keys and passwords
+- Don't expose RStudio Server directly to the internet
+
+
+# Setup VM for practical use
 
 Navigate to VM, then Details, then launch `ssh` (authorize when pops up)
 
 Within the VM, these code chunks, with your user ID, authorising/confirming when appropriate
 
-### General purpose-tools
+## General purpose-tools
+
 ```bash
 # install git
 sudo apt update
@@ -45,15 +153,42 @@ sudo apt install -y ./apptainer_1.3.4_amd64.deb
 singularity –version
 rm apptainer_1.3.4_amd64.deb 
 
-sudo apt install -y htop
-sudo apt-get install screen
-sudo apt-get install unzip
-sudo apt-get install tmux
-sudo apt-get install nano
-sudo apt-get install rsync
+sudo apt-get install -y \
+    software-properties-common \
+    dirmngr \
+    wget \
+    git \
+    curl \
+    gdebi-core \
+    build-essential \
+    libssl-dev \
+    libcurl4-openssl-dev \
+    libxml2-dev \
+    libgit2-dev \
+    libfontconfig1-dev \
+    libharfbuzz-dev \
+    libfribidi-dev \
+    libfreetype6-dev \
+    libpng-dev \
+    libtiff5-dev \
+    libjpeg-dev \
+    libmagick++-dev \
+    librsvg2-dev \
+    libwebp-dev \
+    libpoppler-cpp-dev \
+    libtesseract-dev \
+    libleptonica-dev \
+    tesseract-ocr-eng \
+    libgdal-dev \
+    libproj-dev \
+    libgeos-dev \
+    libudunits2-dev \
+    netcdf-bin \
+    libnetcdf-dev
 ```
 
-### External disks
+## External disks
+
 Format and mount 
 ```bash
 # Check if disk is visible to system (returns disk location
@@ -76,7 +211,8 @@ sudo blkid /dev/sdb
 echo UUID=`sudo blkid -s UUID -o value /dev/sdb` /mnt/disks/data ext4 discard,defaults,nofail 0 2 | sudo tee -a /etc/fstab
 ```
 
-### Mamba/conda
+## Mamba/conda
+
 ```bash
 # as conda env can get quite large, install in your external disk
 cd /mnt/disks/data
@@ -91,7 +227,23 @@ conda init
 #close then re-open the SSH window
 ```
 
-### Nextflow
+## Pixi (optional package manager by project)
+
+Recommended to use Pixi to install Nextflow and other packages you may need. 
+
+From your $HOME directory: `curl -fsSL https://pixi.sh/install.sh | sh`. Follow instruction to source your bashrc and have `pixi` command ready.
+
+From the repository root:
+
+```bash
+pixi install
+pixi shell
+```
+
+This gathers dependencies and drops you into an environment with Nextflow and other tools installed.
+
+## Nextflow
+
 ```bash
 # nextflow
 sudo apt install zip
@@ -107,11 +259,11 @@ mv nextflow $HOME/.local/bin/
 
 ```
 
-### GitHub authentication
+## GitHub authentication
 
 See [here](https://github.com/ghobriallab/ComputationalBootcamp/wiki/Setting-up-GitHub).
 
-### Docker
+## Docker
 
 * Instructions found online [here](https://docs.docker.com/engine/install/debian/)
 * Ensure install onto remote disk
@@ -259,24 +411,78 @@ pip install notebook
 #scanpy
 conda install -c conda-forge scanpy python-igraph leidenalg
 
-# R generic
+# R generic, it could have some limitations.
 mamba create -n R-4.2.3 -y -c conda-forge r-base=4.2.3 rstudio-desktop r-tidyverse
 #installing more R libraries
 #mamba install -y -c conda-forge -c bioconda -c defaults bioconductor-dada2
-
 ```
 
-`base-r` directly
+`base-r` directly from linux package manager, it could have some limitations.
 
 ```bash
 sudo apt install r-base
 sudo apt install gdebi-core
 wget https://download2.rstudio.org/server/jammy/amd64/rstudio-server-2024.12.1-563-amd64.deb
 sudo gdebi rstudio-server-2024.12.1-563-amd64.deb
-
 ```
 
-Jupyter
+### Native R installation (Recommended)
+
+To expect best performance, install R following POSIT best practices.
+
+```bash
+export R_VERSION=4.5.1
+curl -O https://cdn.posit.co/r/debian-12/pkgs/r-${R_VERSION}_1_$(dpkg --print-architecture).deb
+sudo apt-get update
+sudo apt-get install ./r-${R_VERSION}_1_$(dpkg --print-architecture).deb
+/opt/R/${R_VERSION}/bin/R --version
+sudo ln -s /opt/R/${R_VERSION}/bin/R /usr/local/bin/R
+sudo ln -s /opt/R/${R_VERSION}/bin/Rscript /usr/local/bin/Rscript
+
+# Set R_HOME for all users
+echo "Setting R_HOME environment variable for all users..."
+echo "R_HOME=/opt/R/${R_VERSION}" | sudo tee -a /etc/environment
+echo "PATH=\"/opt/R/${R_VERSION}/bin:\$PATH\"" | sudo tee -a /etc/environment
+
+# Also set in /etc/profile for shell sessions
+echo "# R environment variables" | sudo tee -a /etc/profile
+echo "export R_HOME=/opt/R/${R_VERSION}" | sudo tee -a /etc/profile
+echo "export PATH=\"/opt/R/${R_VERSION}/bin:\$PATH\"" | sudo tee -a /etc/profile
+
+# Test R startup to see if Rprofile.site is loaded
+echo "Testing R startup to verify Rprofile.site loading..."
+/opt/R/${R_VERSION}/bin/R --version
+```
+
+Configure your package manager to install **faster packages**:
+
+```bash
+# Create the Rprofile.site file
+sudo cat > /opt/R/${R_VERSION}/lib/R/etc/Rprofile.site << 'EOF'
+local({
+  # Set Posit Package Manager as primary CRAN mirror
+  options(repos = c(
+    CRAN = "https://packagemanager.posit.co/cran/__linux__/bookworm/latest",
+    BIOC = "https://packagemanager.posit.co/bioconductor/latest"
+  ))
+  
+  # Configure Bioconductor
+  options(BioC_mirror = "https://packagemanager.posit.co/bioconductor/latest")
+  
+  # Set download method for better reliability
+  options(download.file.method = "libcurl")
+  
+  # Increase timeout for large packages
+  options(timeout = 300)
+  
+  # Enable parallel package installation
+  options(Ncpus = parallel::detectCores())
+})
+EOF
+```
+
+### Jupyter
+
 ```bash
 # Cloud
 conda activate py_generic
@@ -289,20 +495,52 @@ On _local machine, open Terminal_
 # Local
 #Will reflect local port also http://localhost:8888/tree
 #Can also access above via link
-gcloud compute ssh kfoster-vm1 --zone=us-east1-d -- -L 8888:localhost:8888
+gcloud compute ssh USERNAME@VM_NAME --project=YOUR_PROJECT_ID --ssh-key-file=~/.ssh/gcp_my_key --zone=YOUR_ZONE --tunnel-through-iap -- -L 8888:localhost:8888
 ```
 
-RStudio
+### RStudio
+
 ```bash
-# VM
-# Install
-wget https://download2.rstudio.org/server/jammy/amd64/rstudio-server-2024.12.1-563-amd64.deb
-sudo gdebi rstudio-server-2024.12.1-563-amd64.deb
-# Activate
-gcloud compute ssh kfoster-vm1 --zone=us-east1-d -- -L 8787:localhost:8787
-#prompts login ...
-sudo adduser master
-#https://medium.com/data-science/r-studio-server-on-google-cloud-dd69b8bff80b
+# Download and install RStudio Server
+echo "Downloading RStudio Server..."
+RSTUDIO_VERSION="2025.09.0-387"
+wget -q https://download2.rstudio.org/server/jammy/amd64/rstudio-server-${RSTUDIO_VERSION}-amd64.deb
+
+echo "Installing RStudio Server..."
+sudo gdebi -n rstudio-server-${RSTUDIO_VERSION}-amd64.deb
+# Create RStudio users group
+sudo groupadd -f rstudio_users
+
+# Start and enable RStudio Server
+echo "Starting RStudio Server..."
+systemctl enable rstudio-server
+systemctl start rstudio-server
+
 ```
 
 within conda: [https://github.com/grst/rstudio-server-conda](https://github.com/grst/rstudio-server-conda)
+
+### Connect to Rstudio with Port Forwarding
+
+Now you can disconnect typing **exit** or open a new terminal. Connect to the VM with port forwarding to access RStudio Server locally:
+
+```bash
+# Connect using the new SSH key with port forwarding
+gcloud compute ssh USERNAME@VM_NAME --project=YOUR_PROJECT_ID --ssh-key-file=~/.ssh/gcp_my_key --zone=YOUR_ZONE --tunnel-through-iap -- -L 8787:localhost:8787
+```
+
+Replace:
+- `USERNAME` with your Broad username 
+- `VM_NAME` with your VM instance name
+- `YOUR_PROJECT_ID` with your GCP project ID  
+- `YOUR_ZONE` with the VM's zone (e.g., us-east1-d)
+
+**Access RStudio Server in Browser**
+
+Once the SSH connection with port forwarding is established:
+
+1. Open your web browser
+2. Navigate to: `http://localhost:8787`
+3. Login with:
+   - **Username**: The username you created on the VM
+   - **Password**: The password you set for that user
