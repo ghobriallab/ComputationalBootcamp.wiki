@@ -211,6 +211,39 @@ sudo blkid /dev/sdb
 echo UUID=`sudo blkid -s UUID -o value /dev/sdb` /mnt/disks/data ext4 discard,defaults,nofail 0 2 | sudo tee -a /etc/fstab
 ```
 
+## Mount buckets
+
+### 🛠️ Step 1: Install `gcsfuse`
+
+On **Debian/Ubuntu-based systems**:
+
+```bash
+echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] http://packages.cloud.google.com/apt gcsfuse-bullseye main" \
+  | sudo tee /etc/apt/sources.list.d/gcsfuse.list
+curl https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+  | sudo tee /usr/share/keyrings/cloud.google.gpg > /dev/null
+curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/cloud-google.gpg
+echo "deb [signed-by=/usr/share/keyrings/cloud-google.gpg] http://packages.cloud.google.com/apt gcsfuse-bullseye main" | sudo tee /etc/apt/sources.list.d/gcsfuse.list
+sudo apt update
+sudo apt install gcsfuse
+```
+
+> 🔗 Official guide: [Installing gcsfuse](https://github.com/GoogleCloudPlatform/gcsfuse/blob/master/docs/installing.md)
+
+### 🗂️ Step 2: Mount the Native Data Bucket
+
+Mount the bucket (this is an example for AMRF data) to a local directory:
+
+```bash
+mkdir -p ~/dwh
+gcsfuse --implicit-dirs ghobrial-amrf ~/dwh
+```
+
+Now, data will be accessible at `~/dwh/`.
+
+To see all the available buckets go to [ghobrial-data-warehouse](https://console.cloud.google.com/storage/browser?inv=1&invt=Ab1Q1g&project=ghobrial-data-warehouse).
+
+
 ## Mamba/conda
 
 ```bash
