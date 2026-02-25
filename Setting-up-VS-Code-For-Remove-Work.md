@@ -90,6 +90,10 @@ gcloud compute config-ssh --project=YOUR_PROJECT_NAME
 3. Select your VM from the list (e.g., `kf-si-gpu1`)
 4. VS Code will open a new window connected to your VM
 
+### Troubleshooting
+
+If you run into issues accessing via VS Code, see [here](https://github.com/ghobriallab/ComputationalBootcamp/wiki/Troubleshooting-VS-Code-Access).
+
 ## Working with Docker Containers & Jupyter
 
 ### Start Your Container
