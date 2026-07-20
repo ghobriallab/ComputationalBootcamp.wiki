@@ -105,14 +105,17 @@ gcloud compute start-iap-tunnel $VM_NAME 22 \
 
 - Add a short SSH host entry to `~/.ssh/config` so VS Code can reuse your key:
 
+`$ZONE` being the google zone where machine is, you can check that in the VM console and it is something like `us-east1-b`.
+
 ```
-Host google
-  HostName localhost
-  Port 2222
-  User $USERNAME
+Host wolf.ghobrial-smm-progression
+  HostName $VM_NAME.$ZONE.$YOUR_PROJECT_ID
   IdentityFile ~/.ssh/gcp_my_key
+  ProxyCommand gcloud compute start-iap-tunnel $VM_NAME %p --listen-on-stdin --project=$YOUR_PROJECT_ID --zone=$ZONE --verbosity=warning
+  User $USERNAME
   StrictHostKeyChecking no
-  UserKnownHostsFile=/dev/null
+  UserKnownHostsFile /dev/null
+  ForwardAgent yes
 ```
 
 - In VS Code install the Remote - SSH extension, then choose **Remote-SSH: Connect to Host...** → `gce-iap-instance`.
